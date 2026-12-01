@@ -95,6 +95,20 @@ def clean_title(title):
     return title
 
 
+def message_text(text_el):
+    """保留实际换行，避免把加粗、链接等行内标签拆成多行。"""
+    if text_el is None:
+        return ""
+    # 在副本上处理，保留原节点供后续提取链接 href。
+    fragment = BeautifulSoup(str(text_el), "html.parser")
+    for br in fragment.find_all("br"):
+        br.replace_with("\n")
+    for block in fragment.find_all(["p", "div", "blockquote", "li", "pre"]):
+        block.insert_before("\n")
+        block.insert_after("\n")
+    return fragment.get_text().strip()
+
+
 def classify_type(title):
     """简单的关键词匹配分类"""
     t = title.lower()
@@ -159,13 +173,16 @@ def parse_messages(html_text, channel):
 
         post_id = msg.get("data-post", "").replace(f"{channel}/", "")
         text_el = msg_wrap.find("div", class_="tgme_widget_message_text")
-        raw_text = text_el.get_text("\n").strip() if text_el else ""
+        raw_text = message_text(text_el)
         time_el = msg_wrap.find("time")
         msg_time = time_el.get("datetime", "") if time_el else ""
 
-        # 标题 = 正文第一行
-        title = raw_text.split("\n")[0].strip() if raw_text else ""
-        title = clean_title(title)
+        # 取实际的第一条非空行；兼容“名称：”单独占一行的消息。
+        lines = [clean_title(line) for line in raw_text.splitlines() if line.strip()]
+        title = lines[0] if lines else ""
+        if re.fullmatch(r"名称\s*[:：]", title) and len(lines) > 1:
+            if not re.match(r"(?:描述|链接|大小|标签|夸克|百度)\s*[:：]|https?://", lines[1]):
+                title += lines[1]
         if len(title) < 3:
             title = raw_text[:80].strip() if raw_text else f"{channel} {post_id}"
 
@@ -351,3 +368,4 @@ def run_crawler():
 
 if __name__ == "__main__":
     run_crawler()
+
