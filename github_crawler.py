@@ -87,16 +87,10 @@ def classify_pan(url):
 
 
 def clean_title(title):
-    """只去除表情符号和多余空白，保留完整可读标题"""
+    """解码 HTML 实体并整理空白，保留中文、符号和表情。"""
     if not title:
         return ""
     title = html_module.unescape(title)
-    # 去除 Unicode 表情
-    title = re.sub(
-        r'[\U0001F300-\U0001F9FF\U0001F600-\U0001F64F\U0001F680-\U0001F6FF'
-        r'\U00002600-\U000027BF\U000024C2-\U0001F251]+',
-        '', title
-    )
     title = re.sub(r'\s+', ' ', title).strip()
     return title
 
